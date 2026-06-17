@@ -1,0 +1,4 @@
+program,duration_sec,runs,total_mean,total_sample_sd,throughput_mean,throughput_sample_sd,avg_wait_mean_ms,avg_wait_sample_sd_ms,fairness_mean,fairness_sample_sd,p0_mean,p1_mean,p2_mean,p3_mean,p4_mean
+arbitrator,60,5,103.20,1.30,1.72,0.02,1777.73,33.91,1.00,0.00,20.00,20.60,20.80,20.80,21.00
+resource_hierarchy,60,5,191.80,1.10,3.20,0.02,373.11,5.85,4.00,1.73,36.60,38.00,39.20,40.60,37.40
+tanenbaum,60,5,193.20,0.45,3.22,0.00,339.93,7.91,2.40,1.14,39.20,38.20,38.80,38.20,38.80

@@ -67,3 +67,28 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# IDE
+.idea/
+.vscode/
+
+# OS junk
+.DS_Store
+
+# LaTeX build artifacts (keep report.tex and report.pdf)
+*.aux
+*.fls
+*.fdb_latexmk
+*.log
+*.out
+*.toc
+*.synctex.gz
+
+# Static analyzer artifacts
+/*.plist
+
+# Compiled binaries built at repo root (CMake puts them under build/)
+/naive
+/arbitrator
+/resource_hierarchy
+/tanenbaum

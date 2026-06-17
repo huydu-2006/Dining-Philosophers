@@ -1,0 +1,713 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper, bindingoffset=0.5in, left=1in, right=1in, top=1in, bottom=1in]{geometry}
+
+% Core packages
+\usepackage{fix-cm}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+
+% Listings configuration for C code
+\definecolor{codebg}{RGB}{248,248,248}
+\definecolor{codekw}{RGB}{0,0,180}
+\definecolor{codecm}{RGB}{100,100,100}
+\definecolor{codest}{RGB}{180,0,0}
+\lstdefinestyle{cstyle}{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{codekw},
+    commentstyle=\color{codecm}\itshape,
+    stringstyle=\color{codest},
+    language=C,
+    breaklines=true,
+    breakatwhitespace=true,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    numbersep=8pt,
+    frame=single,
+    framesep=4pt,
+    showstringspaces=false,
+    tabsize=4,
+    captionpos=b,
+    morekeywords={pthread_mutex_t,pthread_cond_t,pthread_t,atomic_bool,atomic_int,size_t,
+        pthread_mutex_lock,pthread_mutex_unlock,pthread_mutex_trylock,
+        pthread_cond_wait,pthread_cond_signal,pthread_cond_broadcast,
+        atomic_load,atomic_store}
+}
+\lstset{style=cstyle}
+
+% Paragraph spacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6\baselineskip}
+\setlength{\emergencystretch}{2em}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    urlcolor=blue!60!black,
+    citecolor=blue!60!black
+}
+
+\definecolor{hustRed}{HTML}{B01E2E}
+\definecolor{hustGold}{HTML}{D7A525}
+\definecolor{hustLight}{HTML}{FFF7F2}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+\draw[hustRed,line width=1.1pt] ([xshift=1.15cm,yshift=-1.15cm]current page.north west)
+  rectangle ([xshift=-1.15cm,yshift=1.15cm]current page.south east);
+\draw[hustGold,line width=0.45pt] ([xshift=1.34cm,yshift=-1.34cm]current page.north west)
+  rectangle ([xshift=-1.34cm,yshift=1.34cm]current page.south east);
+\end{tikzpicture}
+
+\begin{center}
+\vspace*{0.32cm}
+{\fontsize{15.5}{19}\selectfont\bfseries\color{hustRed} HANOI UNIVERSITY OF SCIENCE AND TECHNOLOGY\par}
+\vspace{0.08cm}
+{\fontsize{12}{16}\selectfont\bfseries SCHOOL OF INFORMATION AND COMMUNICATION TECHNOLOGY\par}
+\vspace{0.14cm}
+{\color{hustRed}\rule{0.64\textwidth}{0.6pt}\par}
+
+\vspace{0.26cm}
+\includegraphics[height=2.42in]{figures/hust-logo.png}
+
+\vspace{0.34cm}
+{\fontsize{15}{19}\selectfont\bfseries\color{hustRed} CAPSTONE PROJECT REPORT\par}
+\vspace{-0.28cm}
+{\color{hustGold}\rule{3.6cm}{0.55pt}\par}
+\vspace{0.28cm}
+{\fontsize{13.5}{17}\selectfont\bfseries COURSE: OPERATING SYSTEMS\par}
+\vspace{0.12cm}
+{\fontsize{18}{22}\selectfont\bfseries THE DINING PHILOSOPHERS PROBLEM\par}
+\vspace{0.08cm}
+{\fontsize{13.5}{17}\selectfont\bfseries Analysis and Evaluation of Synchronization Solutions\par}
+\end{center}
+
+\vspace{0.38cm}
+\begin{center}
+\setlength{\fboxsep}{8pt}
+\colorbox{hustLight}{%
+\begin{minipage}{0.82\textwidth}
+{\fontsize{12}{15}\selectfont
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}r@{\hspace{0.5cm}}l@{}}
+\textbf{\color{hustRed}Student} & Do Huy Du\\
+\textbf{\color{hustRed}Student ID} & 202417108\\
+\textbf{\color{hustRed}Semester} & 20252\\
+\end{tabular}
+}
+\end{minipage}
+}
+\end{center}
+
+\vfill
+\begin{center}
+{\color{hustRed}\rule{0.38\textwidth}{0.55pt}\par}
+\vspace{0.08cm}
+{\fontsize{12}{16}\selectfont\bfseries Hanoi, June 2026\par}
+\end{center}
+\end{titlepage}
+\clearpage
+\hypersetup{pageanchor=true}
+\pagenumbering{arabic}
+
+
+% --------------------------------------------------------------------
+\section{Introduction}
+
+\subsection{Topic Overview}
+
+Modern computers rely heavily on parallel and concurrent execution. That makes
+systems faster, but it also makes them harder to reason about: multiple
+threads may need the same limited resource at the same time, whether that
+resource is memory, a file, a device, or a lock. The \textit{Dining
+Philosophers Problem} is a compact way to study this kind of conflict
+\cite{dijkstra1965}.
+
+Edsger W. Dijkstra introduced the problem in 1965 as an examination exercise.
+The original motivation was practical: independent activities in a computer
+system may compete for shared peripherals. The now familiar version uses five
+philosophers sitting around a circular table.
+
+In this version, each philosopher has a plate of food, and one fork is placed
+between every pair of neighbors. A philosopher alternates between
+\textit{thinking} and \textit{eating}. To eat, they must hold both adjacent
+forks. Since neighboring philosophers share a fork, they cannot eat
+simultaneously.
+
+The example is simple enough to simulate, but it captures real problems in
+operating systems, databases, network services, and multithreaded applications.
+In the analogy, philosophers are processes or threads, while forks are
+exclusive shared resources \cite{tanenbaum2014mos}.
+
+\subsection{Objectives and Scope}
+
+This project implements and compares several synchronization strategies for the
+Dining Philosophers problem. The goal is not only to avoid deadlock, but also
+to observe the practical cost of each design in terms of throughput, waiting
+time, and fairness. The report covers four main tasks:
+
+\begin{enumerate}
+    \item Implement a \textbf{naive} version that intentionally exposes a
+          deadlock-prone execution path for demonstration.
+    \item Present and implement three classical solutions: Resource
+          Hierarchy, Arbitrator (Waiter), and Tanenbaum's state-machine
+          solution with condition variables.
+    \item Measure three quantitative metrics: throughput (meals per second),
+          average waiting time while hungry, and fairness (max-min difference
+          in meal counts).
+    \item Analyze the trade-offs among the solutions.
+\end{enumerate}
+
+% --------------------------------------------------------------------
+\section{Theoretical Background}
+
+\subsection{The Four Coffman Conditions for Deadlock}
+
+Coffman, Elphick, and Shoshani \cite{coffman1971} showed that a deadlock can
+occur only when \textbf{all four} of the following conditions hold:
+
+\begin{enumerate}
+    \item[(C1)] \textbf{Mutual exclusion.} A resource is held exclusively; at
+                any time, only one thread can own it.
+    \item[(C2)] \textbf{Hold and wait.} A thread holds at least one resource
+                while requesting another resource.
+    \item[(C3)] \textbf{No preemption.} A resource cannot be forcibly taken
+                away; only the owning thread can release it.
+    \item[(C4)] \textbf{Circular wait.} There exists a chain
+                $T_1 \to T_2 \to \dots \to T_n \to T_1$ in which each
+                $T_i$ waits for a resource held by $T_{i+1}$.
+\end{enumerate}
+
+\textbf{Practical implication:} a deadlock-prevention solution only needs to
+break \textit{one} of these conditions. In this assignment, C1 is unavoidable:
+a fork is an exclusive resource. The useful design choices are therefore in
+C2, C3, and especially C4.
+
+\subsection{Starvation and Fairness}
+
+Removing deadlock is not enough by itself. A program can keep running while one
+thread is quietly ignored forever. This is \textbf{starvation}: other threads
+continue to make progress, but one request is postponed indefinitely. In this
+report, a solution is considered \textit{starvation-free} only if every request
+is eventually served within a finite amount of time.
+
+This report measures \textit{fairness} by:
+
+\[
+    \mathrm{Fairness}_{\Delta} \;=\; \max_{i}\,m_i \;-\; \min_{i}\,m_i,
+\]
+
+where $m_i$ is the number of meals eaten by philosopher $i$ after $T$ seconds
+of simulation. A smaller $\mathrm{Fairness}_{\Delta}$ means that progress is
+distributed more evenly among the philosophers.
+
+\subsection{POSIX Threads Synchronization Primitives}
+
+The implementation uses the following primitives from the \texttt{pthread}
+library:
+
+\begin{itemize}
+    \item \texttt{pthread\_mutex\_t}: a mutual-exclusion lock supporting
+          blocking \texttt{lock} and non-blocking \texttt{trylock}.
+    \item \texttt{pthread\_cond\_t}: a condition variable that allows a thread
+          to block until a logical condition, protected by a mutex, becomes
+          true and is signaled by another thread.
+    \item \texttt{atomic\_bool}: a C11 atomic type from \texttt{stdatomic.h}
+          that allows lock-free reads and writes with well-defined memory
+          ordering.
+\end{itemize}
+
+% --------------------------------------------------------------------
+\section{Implemented Solutions}
+
+\subsection{Naive - An Execution Path to Deadlock}
+
+The naive version follows the most direct idea: philosopher $i$ takes the fork
+on the left first, \textit{fork\_left} = $i$, and then tries to take the fork
+on the right, \textit{fork\_right} = $(i+1) \bmod N$. This is easy to write,
+but it leaves all four Coffman conditions in place:
+
+\begin{lstlisting}[caption={Core fragment of \texttt{naive.c} - source of deadlock},label={lst:naive}]
+static void acquire_forks_naive(Philosopher *p) {
+    atomic_store(&p->state, HUNGRY);
+    pthread_mutex_lock(&forks[p->fork_left]);   // always take left first
+
+    sleep_ms(FORK_HOLD_DELAY_MS);   // widen the deadlock window
+
+    pthread_mutex_lock(&forks[p->fork_right]);  // may block forever
+    atomic_store(&p->state, EATING);
+}
+\end{lstlisting}
+
+\textbf{Analysis.} The failure happens when all five philosophers become hungry
+close enough together. Each one can pick up the left fork before any of them
+successfully picks up the right fork. The wait-for relation then becomes:
+\(
+P_0 \xrightarrow{\text{waits for}} f_1,\;
+P_1 \xrightarrow{\text{waits for}} f_2,\;
+\dots,\;
+P_4 \xrightarrow{\text{waits for}} f_0
+\)
+which is a closed wait cycle. The program includes a watchdog thread to make
+this visible during a run. If all philosophers remain HUNGRY for more than
+\texttt{DEADLOCK\_TIMEOUT\_MS = 2000} ms, the watchdog prints a warning and
+calls \texttt{exit(1)}.
+
+\textbf{Reproducibility note.} The line
+\texttt{sleep\_ms(FORK\_HOLD\_DELAY\_MS)} is not the logical cause of the
+deadlock. It only makes the bad timing window wider after a philosopher has
+already acquired the left fork. If the delay is removed, the program is still
+not deadlock-free: there is still a valid schedule where all five philosophers
+hold their left forks and wait for their right forks. In practice, that
+schedule may be rare on a real machine, since it depends on the scheduler, core
+count, system load, cache misses, I/O, and preemption timing. For concurrent
+programs, the important question is not only whether one test run triggers the
+bug, but whether a valid interleaving exists at all. The delay simply makes an
+existing design flaw easier to demonstrate.
+
+\subsection{Resource Hierarchy - Breaking Circular Wait (C4)}
+
+Resource Hierarchy fixes the naive mistake by imposing discipline on lock
+ordering. Each fork receives a global index, and every philosopher must acquire
+forks in increasing index order. Once every thread follows the same order,
+wait-for relations cannot form a cycle, so the \textit{Circular Wait}
+condition (C4) is broken.
+
+In \texttt{resource\_hierarchy.c}, the names \texttt{fork\_left} and
+\texttt{fork\_right} are reused as ordered fork indices rather than physical
+left and right. For philosopher \(i\), they are assigned as
+\(\min(i,(i+1)\bmod N)\) and \(\max(i,(i+1)\bmod N)\). As a result, each
+thread always locks the lower-indexed fork before the higher-indexed fork:
+
+\begin{lstlisting}[language=C]
+pthread_mutex_lock(&forks[p->fork_left]);   // lower index
+pthread_mutex_lock(&forks[p->fork_right]);  // higher index
+\end{lstlisting}
+
+\noindent\textbf{Deadlock-free proof sketch.}
+Assume a wait cycle exists:
+\(P_{i_1} \rightarrow P_{i_2} \rightarrow \cdots \rightarrow P_{i_k} \rightarrow P_{i_1}\).
+Because every thread acquires resources in increasing order, if \(P_{i_j}\)
+holds fork \(\ell_j\) and waits for fork \(h_j\), then \(\ell_j < h_j\).
+Because \(P_{i_j}\) waits for a resource held by \(P_{i_{j+1}}\), we have
+\(h_j = \ell_{j+1}\), with indices taken modulo \(k\). Therefore:
+\[
+    \ell_1 < \ell_2 < \cdots < \ell_k < \ell_1,
+\]
+which is impossible. Therefore, no wait cycle can exist. By eliminating C4, the
+program prevents deadlock while still allowing non-neighboring philosophers to
+eat in parallel.
+
+\subsection{Arbitrator - A Central Mutex that Breaks Circular Wait (C4)}
+
+The Arbitrator solution introduces a \textbf{central mutex} ("arbitrator" or
+"waiter"). Before a philosopher tries to acquire both forks, it must first
+enter the arbitrator-protected phase \cite{tanenbaum2014mos}. The current
+implementation is intentionally simple: it does not use \texttt{trylock}. A
+philosopher locks \texttt{arbitrator}, then locks the two fork mutexes with
+\texttt{pthread\_mutex\_lock}, and releases \texttt{arbitrator} only after
+both forks have been acquired.
+
+\begin{lstlisting}[caption={\texttt{arbitrator.c}: only one philosopher can run the fork-acquisition phase}]
+pthread_mutex_lock(&arbitrator);
+
+pthread_mutex_lock(&forks[p->fork_left]);
+pthread_mutex_lock(&forks[p->fork_right]);
+
+pthread_mutex_unlock(&arbitrator);
+\end{lstlisting}
+
+\textbf{Analysis.} While one philosopher is in the acquisition phase, no other
+philosopher is allowed to start acquiring forks. That prevents the classic
+situation where many philosophers each hold one fork and wait for the next fork
+in a cycle. This detail matters: the current code does not make the acquisition
+of two forks an atomic check-and-grant operation. A philosopher may still hold
+one fork while waiting for the second fork. Thus, local \textit{hold-and-wait}
+can still appear, but the multi-philosopher \textit{circular wait} is removed.
+
+\textbf{Trade-off.} The benefit is clarity: the code is easy to inspect and
+debug. The cost is contention. The arbitrator becomes a bottleneck, and because
+the implementation uses blocking \texttt{pthread\_mutex\_lock} rather than
+\texttt{trylock} with back-off, throughput can drop when a philosopher holds
+the arbitrator while waiting for a fork held by a neighbor.
+
+\subsection{Tanenbaum - State Machine + Condition Variables}
+
+Tanenbaum's solution \cite{tanenbaum2014mos} changes the model. Instead of
+letting philosophers directly compete for fork mutexes, the program records a
+logical state for each philosopher: THINKING, HUNGRY, or EATING. A philosopher
+may enter EATING only when both neighbors are not EATING. The check-and-grant
+operation is atomic because it is protected by a mutex over \texttt{state[]}.
+
+\begin{lstlisting}[caption={\texttt{tanenbaum.c}: \texttt{test()} is the core of the algorithm}]
+void test(size_t i) {
+    size_t left  = (i + NUM_PHILOSOPHERS - 1) % NUM_PHILOSOPHERS;
+    size_t right = (i + 1) % NUM_PHILOSOPHERS;
+    if (state[i] == HUNGRY
+        && state[left]  != EATING
+        && state[right] != EATING) {
+        state[i] = EATING;
+        pthread_cond_signal(&can_eat[i]);
+    }
+}
+\end{lstlisting}
+
+When philosopher $i$ becomes hungry, it sets its state to HUNGRY and calls
+\texttt{test(i)}. If eating is not yet allowed, it blocks on the condition
+variable \texttt{can\_eat[i]}. When a philosopher finishes eating, it returns
+to THINKING and calls \texttt{test()} for both neighbors:
+
+\begin{lstlisting}
+void release_forks(Philosopher *p) {
+    pthread_mutex_lock(&state_mutex);
+    state[p->id] = THINKING;
+    test(p->left);                  // wake a waiting neighbor if eligible
+    test(p->right);
+    pthread_mutex_unlock(&state_mutex);
+}
+\end{lstlisting}
+
+\textbf{Advantages.} A hungry thread sleeps in \texttt{cond\_wait} instead of
+spinning or repeatedly trying locks. It is woken only when there is a real
+chance to eat. The algorithm also avoids one mutex per fork; the permission to
+eat is represented by the shared THINKING/HUNGRY/EATING states and one
+condition variable per philosopher.
+
+\textbf{Technical note.} Tanenbaum's book presents the solution using
+semaphores. On macOS, unnamed POSIX semaphores are not supported
+(\texttt{sem\_init} returns $-1$), so this project uses
+\texttt{pthread\_cond\_t} instead. For this assignment, the condition variable
+plays the same practical role as a per-philosopher wakeup mechanism.
+
+% --------------------------------------------------------------------
+\section{Implementation}
+
+\subsection{Project Structure}
+
+\begin{lstlisting}[language=,basicstyle=\ttfamily\small]
+Dining-Philosophers/
+|-- CMakeLists.txt          # builds 4 independent executables
+|-- src/
+|   |-- naive.c             # deadlock-prone version + watchdog
+|   |-- arbitrator.c
+|   |-- resource_hierarchy.c
+|   |-- tanenbaum.c
+|   `-- util/
+|       |-- configuration.h # shared parameters and types
+|       |-- configuration.c
+|       `-- color.h         # ANSI color codes
+`-- report/
+    |-- benchmark_results.csv
+    |-- benchmark_summary.csv
+    |-- figures/
+    |   `-- hust-logo.png
+    |-- report.tex          # this report
+    `-- report.pdf
+\end{lstlisting}
+
+All programs share \texttt{util/configuration.h} and
+\texttt{util/configuration.c} for simulation constants, the \texttt{Philosopher}
+type, and utility functions.
+
+\subsection{Simulation Parameters}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{0.34\textwidth} p{0.12\textwidth} p{0.42\textwidth}}
+\toprule
+\textbf{Parameter} & \textbf{Value} & \textbf{Meaning} \\
+\midrule
+\texttt{NUM\_PHILOSOPHERS}        & 5         & Number of philosophers, also number of forks \\
+\texttt{SIMULATION\_DURATION\_SEC} & 60        & Runtime of the deadlock-free programs \\
+\texttt{THINKING\_MIN..MAX\_MS}   & 400--800  & Random thinking interval \\
+\texttt{EATING\_MIN..MAX\_MS}     & 400--800  & Random eating interval \\
+\texttt{FORK\_HOLD\_DELAY\_MS}    & 150       & Delay between two locks in naive, widening the deadlock window \\
+\texttt{DEADLOCK\_TIMEOUT\_MS}    & 2000      & Watchdog threshold for naive \\
+\bottomrule
+\end{tabular}
+\caption{Current simulation parameters in the source code.}
+\label{tab:params}
+\end{table}
+
+\subsection{Build with CMake}
+
+\begin{lstlisting}[language=bash,basicstyle=\ttfamily\small,morekeywords={cmake}]
+cmake -S . -B build
+cmake --build build
+\end{lstlisting}
+
+Each solution is built as an independent executable, avoiding symbol conflicts
+because multiple source files define functions such as \texttt{main()},
+\texttt{think()}, and \texttt{eat()}.
+
+% --------------------------------------------------------------------
+\section{Experimental Evaluation}
+
+\subsection{Measurement Method}
+
+The three deadlock-free programs were run independently 5 times. Each run used
+the duration declared in \texttt{util/configuration.h}: 60 seconds. During a
+run, each philosopher records how many meals it has eaten
+(\texttt{meals\_eaten}) and how long it has spent waiting in the HUNGRY state
+(\texttt{total\_wait\_ms}). After the simulation stops, three metrics are
+computed:
+
+\begin{align*}
+    \text{Throughput} &= \frac{\sum_i m_i}{T} \quad (\text{meals/second}) \\
+    \text{Avg.\,Wait} &= \frac{\sum_i \text{wait}_i}{\sum_i m_i} \quad (\text{ms/meal}) \\
+    \mathrm{Fairness}_{\Delta} &= \max_i m_i - \min_i m_i
+\end{align*}
+
+\texttt{naive.c} is treated differently. It is a deadlock demonstration, not a
+periodic benchmark, so it has no normal timer-based stop condition. If the
+watchdog detects that all philosophers remain HUNGRY for more than
+\texttt{DEADLOCK\_TIMEOUT\_MS}, the program prints a warning and calls
+\texttt{exit(1)}. Because thinking time is randomized, the moment of deadlock
+is not fixed across runs.
+
+The tables below report the mean and sample standard deviation across 5 runs.
+The measurements were collected on macOS Darwin 24.6.0, Apple Silicon (ARM64),
+using Apple Clang 17 and C11.
+
+\subsection{Results}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{l r rrrrr}
+\toprule
+\textbf{Solution} & \textbf{T (s)} & $\bar m_0$ & $\bar m_1$ & $\bar m_2$ & $\bar m_3$ & $\bar m_4$ \\
+\midrule
+Arbitrator         & 60 & 20.0 & 20.6 & 20.8 & 20.8 & 21.0 \\
+Resource Hierarchy & 60 & 36.6 & 38.0 & 39.2 & 40.6 & 37.4 \\
+Tanenbaum          & 60 & 39.2 & 38.2 & 38.8 & 38.2 & 38.8 \\
+\bottomrule
+\end{tabular}
+\caption{Average meal count per philosopher over five 60-second runs.}
+\label{tab:meals}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l r r r r}
+\toprule
+\textbf{Solution} & \textbf{Total Meals} & \textbf{Throughput} & \textbf{Avg.\,Wait (ms)} & $\mathrm{Fairness}_{\Delta}$ \\
+\midrule
+Arbitrator         & $103.20 \pm 1.30$ & $1.72 \pm 0.02$ & $1777.73 \pm 33.91$ & $1.00 \pm 0.00$ \\
+Resource Hierarchy & $191.80 \pm 1.10$ & $3.20 \pm 0.02$ & $373.11 \pm 5.85$   & $4.00 \pm 1.73$ \\
+Tanenbaum          & $193.20 \pm 0.45$ & $3.22 \pm 0.00$ & $339.93 \pm 7.91$   & $2.40 \pm 1.14$ \\
+\bottomrule
+\end{tabular}
+\caption{Performance summary over five 60-second runs (mean $\pm$ standard deviation).}
+\label{tab:summary}
+\end{table}
+
+The \texttt{Throughput} field printed by the programs uses a floating-point
+value with two decimal places, matching the formula above.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{l c c c c}
+\toprule
+& \textbf{C1} & \textbf{C2} & \textbf{C3} & \textbf{C4} \\
+\textbf{Solution} & \textit{Mutex.} & \textit{Hold \& W.} & \textit{No prmt.} & \textit{Circ.\,W.} \\
+\midrule
+Naive               & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ $\to$ \textbf{Deadlock} \\
+Resource Hierarchy  & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\boldsymbol{\times}$ (global order) \\
+Arbitrator          & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\boldsymbol{\times}$ (central mutex) \\
+Tanenbaum           & $\checkmark$ & $\boldsymbol{\times}$ (state-based) & $\checkmark$ & -- \\
+\bottomrule
+\end{tabular}
+\caption{Which Coffman condition is broken by each solution.}
+\label{tab:coffman}
+\end{table}
+
+\subsection{Analysis}
+
+\textbf{(a) The naive version has a path to deadlock.} If all five philosophers
+acquire their left forks and then wait for their right forks, all four Coffman
+conditions hold and the system cannot recover by itself. The watchdog checks
+for exactly this situation: every philosopher remains HUNGRY for more than
+2000 ms. Since the THINKING phase is randomized, the exact time at which
+deadlock appears is not stable and should not be treated as a fixed result.
+
+\textbf{(b) Tanenbaum has the highest average throughput, but it is very close
+to Resource Hierarchy.}
+The difference is small, and it mainly comes from how each solution controls
+access:
+\begin{itemize}
+    \item \textit{Tanenbaum} reaches an average of 193.20 meals/60 s
+          ($3.22$ meals/s). It avoids locking individual forks, although every
+          eating-grant decision still passes through \texttt{state\_mutex}.
+    \item \textit{Resource Hierarchy} reaches an average of 191.80 meals/60 s
+          ($3.20$ meals/s), almost the same as Tanenbaum. Because there is no
+          central mutex, non-neighboring philosopher pairs can still eat in
+          parallel.
+    \item \textit{Arbitrator} reaches an average of 103.20 meals/60 s
+          ($1.72$ meals/s). The current code serializes the fork-acquisition
+          phase with a central mutex and uses blocking
+          \texttt{pthread\_mutex\_lock}, so one philosopher may hold the
+          arbitrator while waiting for the remaining fork.
+\end{itemize}
+
+\textbf{(c) Fairness.} Arbitrator has the lowest max-min gap ($1.00$), but it
+gets that balance by giving up a large amount of throughput. Tanenbaum has an
+average fairness gap of $2.40$, while Resource Hierarchy has $4.00$ and higher
+variation. These numbers should be read as empirical observations, not as a
+formal proof of starvation-freedom, because POSIX mutexes and condition
+variables do not guarantee strict FIFO ordering.
+
+\textbf{(d) Average waiting time.} Arbitrator has the highest waiting time
+($1777.73$ ms/meal) because the central mutex can be held while a thread waits
+for a fork. Resource Hierarchy is much lower ($373.11$ ms/meal) because several
+non-neighboring pairs can proceed independently. Tanenbaum is lowest in this
+measurement series ($339.93$ ms/meal), mainly because the condition-variable
+mechanism wakes philosophers only when they are eligible to eat.
+
+% --------------------------------------------------------------------
+\section{Discussion}
+
+\subsection{Trade-offs Among Solutions}
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}
+>{\raggedright\arraybackslash}p{2.55cm}
+>{\raggedright\arraybackslash}p{3.25cm}
+>{\raggedright\arraybackslash}p{3.10cm}
+>{\raggedright\arraybackslash}p{3.35cm}
+@{}}
+\toprule
+& \textbf{Resource Hierarchy} & \textbf{Arbitrator} & \textbf{Tanenbaum} \\
+\midrule
+Core idea           & Global resource order & Central mutex & State machine + condvar \\
+Broken condition    & C4 (Circular wait) & C4 (central mutex) & C2 (state-based) \\
+Code complexity     & Lowest & Medium & Highest \\
+Parallelism         & High (distributed) & Medium (bottleneck) & Medium \\
+Spin / sleep loop   & No & No; blocking lock & No (cond\_wait) \\
+Starvation-free with pthread & Not strictly guaranteed & No FIFO guarantee & No FIFO guarantee \\
+Scales to large $N$ & Good & Poor (contention grows) & Good \\
+\bottomrule
+\end{tabular}
+\caption{Qualitative comparison of the solutions.}
+\label{tab:tradeoff}
+\end{table}
+
+\subsection{When to Use Each Solution}
+
+\begin{itemize}
+    \item \textbf{Resource Hierarchy}: a good fit when resources already have
+          a natural order, such as database lock IDs or memory addresses. It is
+          simple, fast, and easy to apply consistently in real code.
+    \item \textbf{Arbitrator}: useful when the resource set is small, no
+          natural ordering exists, and debugging simplicity matters more than
+          maximum parallelism. It becomes less attractive under heavy
+          contention.
+    \item \textbf{Tanenbaum / Monitor}: useful when the problem is naturally
+          expressed in terms of object states. This style is often more
+          valuable for problems such as Readers-Writers and Producer-Consumer
+          than for the pure Dining Philosophers problem.
+\end{itemize}
+
+\subsection{Limitations}
+
+\begin{itemize}
+    \item The simulation uses $N = 5$ only; scaling behavior is not studied.
+    \item Each configuration was run 5 times, but larger philosopher counts
+          and different eating/thinking time ranges were not explored.
+    \item The report does not compare against distributed variants or a pure
+          semaphore-based implementation.
+\end{itemize}
+
+% --------------------------------------------------------------------
+\section{Program Interface}
+
+Each executable prints a log line whenever a philosopher changes state. ANSI
+escape codes make the output easier to follow: red means thinking, blue means
+hungry, green means eating, and uncolored lines show released forks. After the
+simulation stops, the program prints a summary table:
+
+\begin{lstlisting}[language=,basicstyle=\ttfamily\footnotesize,frame=single]
+======================================================================
+SIMULATION RESULTS
+======================================================================
+
+Philosopher     Meals Eaten     Total Wait (ms)      Avg Wait (ms)
+----------------------------------------------------------------------
+...
+----------------------------------------------------------------------
+TOTAL MEALS: 191 | Average Wait: 378.77ms
+
+Throughput: 3.18 meals/second
+Fairness (Max-Min): 40 - 37 = 3
+======================================================================
+\end{lstlisting}
+
+When the naive version deadlocks, the watchdog prints an ASCII-box warning
+before calling \texttt{exit(1)}, listing which fork each philosopher holds and
+which fork they are waiting for.
+
+% --------------------------------------------------------------------
+\section{Conclusion}
+
+This report examined Dijkstra's \textit{Dining Philosophers} problem through
+four practical C/pthread implementations:
+
+\begin{enumerate}
+    \item The naive version illustrates a valid execution path to deadlock
+          because all four Coffman conditions can hold; the watchdog detects
+          the case where all philosophers remain HUNGRY for more than 2000 ms.
+    \item Resource Hierarchy breaks \textit{circular wait} (C4) through a
+          global lock ordering and reaches an average of 191.80 meals/60 s.
+    \item Arbitrator uses a central mutex to eliminate wait cycles among
+          philosophers that are acquiring forks and reaches an average of
+          103.20 meals/60 s.
+    \item Tanenbaum uses a state machine and condition variables, reaching an
+          average of 193.20 meals/60 s. Its trade-off is implementation
+          complexity and the theoretical risk of starvation under non-FIFO
+          scheduling.
+\end{enumerate}
+
+All three deadlock-free solutions address the main flaw of the naive version,
+but they do so with different costs. Resource Hierarchy is simple and fast,
+Arbitrator is easy to reason about but slower, and Tanenbaum gives strong
+structure at the cost of more implementation complexity. This is why Dining
+Philosophers remains a useful exercise: the bug is small enough to see, but the
+design trade-offs are the same ones that appear in real concurrent systems.
+
+% --------------------------------------------------------------------
+\begin{thebibliography}{9}
+
+\bibitem{dijkstra1965}
+E.\,W. Dijkstra,
+``Cooperating sequential processes,''
+\textit{Technical Report EWD-123}, Eindhoven University of Technology, 1965.
+
+\bibitem{coffman1971}
+E.\,G. Coffman, M.\,J. Elphick, and A. Shoshani,
+``System deadlocks,''
+\textit{ACM Computing Surveys}, vol.~3, no.~2, pp.~67--78, 1971.
+
+\bibitem{tanenbaum2014mos}
+A.\,S. Tanenbaum and H. Bos,
+\textit{Modern Operating Systems}, 4th ed.
+Pearson, 2014, ch.~2.
+\end{thebibliography}
+
+\end{document}

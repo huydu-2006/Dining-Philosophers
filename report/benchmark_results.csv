@@ -1,0 +1,16 @@
+program,run,duration_sec,p0_meals,p1_meals,p2_meals,p3_meals,p4_meals,total_meals,throughput_meals_per_sec,avg_wait_ms,fairness_delta
+arbitrator,1,60,20,21,21,21,21,104,1.73,1750.61,1
+arbitrator,2,60,20,20,20,20,21,101,1.68,1836.91,1
+arbitrator,3,60,20,20,21,21,21,103,1.72,1763.93,1
+arbitrator,4,60,20,21,21,21,21,104,1.73,1767.26,1
+arbitrator,5,60,20,21,21,21,21,104,1.73,1769.93,1
+resource_hierarchy,1,60,37,38,39,40,37,191,3.18,378.77,3
+resource_hierarchy,2,60,37,37,40,41,38,193,3.22,363.59,4
+resource_hierarchy,3,60,37,38,40,40,38,193,3.22,376.32,3
+resource_hierarchy,4,60,37,38,38,40,38,191,3.18,372.04,3
+resource_hierarchy,5,60,35,39,39,42,36,191,3.18,374.81,7
+tanenbaum,1,60,39,38,39,39,38,193,3.22,347.10,1
+tanenbaum,2,60,41,38,38,37,39,193,3.22,340.11,4
+tanenbaum,3,60,38,37,38,40,40,193,3.22,342.38,3
+tanenbaum,4,60,39,39,39,37,39,193,3.22,343.52,2
+tanenbaum,5,60,39,39,40,38,38,194,3.23,326.52,2
