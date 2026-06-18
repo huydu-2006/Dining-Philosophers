@@ -224,7 +224,7 @@ library:
     \item \texttt{pthread\_cond\_t}: a condition variable that allows a thread
           to block until a logical condition, protected by a mutex, becomes
           true and is signaled by another thread.
-    \item \texttt{atomic\_bool}: a C11 atomic type from \texttt{stdatomic.h}
+    \item \texttt{atomic\_bool, atomic\_int}: a C11 atomic type from \texttt{stdatomic.h}
           that allows lock-free reads and writes with well-defined memory
           ordering.
 \end{itemize}
@@ -240,7 +240,7 @@ on the right, \textit{fork\_right} = $(i+1) \bmod N$. This is easy to write,
 but it leaves all four Coffman conditions in place:
 
 \begin{lstlisting}[caption={Core fragment of \texttt{naive.c} - source of deadlock},label={lst:naive}]
-static void acquire_forks_naive(Philosopher *p) {
+void acquire_forks_naive(Philosopher *p) {
     atomic_store(&p->state, HUNGRY);
     pthread_mutex_lock(&forks[p->fork_left]);   // always take left first
 
@@ -479,8 +479,6 @@ watchdog detects that all philosophers remain HUNGRY for more than
 is not fixed across runs.
 
 The tables below report the mean and sample standard deviation across 5 runs.
-The measurements were collected on macOS Darwin 24.6.0, Apple Silicon (ARM64),
-using Apple Clang 17 and C11.
 
 \subsection{Results}
 

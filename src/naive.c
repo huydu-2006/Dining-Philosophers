@@ -94,7 +94,7 @@ void release_forks(Philosopher *p) {
     pthread_mutex_unlock(&forks[p->fork_right]);
 
     pthread_mutex_lock(&output_lock);
-    printf(ANSI_COLOR_YELLOW "            [%zu] released forks %zu and %zu\n" ANSI_RESET,
+    printf("            [%zu] released forks %zu and %zu\n",
            p->id, p->fork_left, p->fork_right);
     pthread_mutex_unlock(&output_lock);
 }
