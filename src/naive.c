@@ -50,15 +50,15 @@ void acquire_forks_naive(Philosopher *p) {
     p->hungry_start_ms = now_ms();
 
     pthread_mutex_lock(&output_lock);
-    printf(ANSI_COLOR_BLUE "    [%zu] HUNGRY — taking left fork %zu first\n" ANSI_RESET, p->id, p->fork_left);
+    printf(ANSI_COLOR_BLUE "[%zu] HUNGRY - needs forks %zu and %zu\n" ANSI_RESET,
+           p->id, p->fork_left, p->fork_right);
     pthread_mutex_unlock(&output_lock);
 
     // Bước 1: lấy fork trái (không quan tâm chỉ số lớn hay nhỏ)
     pthread_mutex_lock(&forks[p->fork_left]);
 
     pthread_mutex_lock(&output_lock);
-    printf(ANSI_COLOR_CYAN "    [%zu] has fork %zu, waiting for fork %zu...\n" ANSI_RESET,
-           p->id, p->fork_left, p->fork_right);
+    printf(ANSI_COLOR_CYAN"    [%zu] acquired fork %zu\n" ANSI_RESET, p->id, p->fork_left);
     pthread_mutex_unlock(&output_lock);
 
     // Delay cố ý: mở rộng cửa sổ thời gian để các triết gia khác
@@ -70,8 +70,7 @@ void acquire_forks_naive(Philosopher *p) {
     pthread_mutex_lock(&forks[p->fork_right]);
 
     pthread_mutex_lock(&output_lock);
-    printf(ANSI_COLOR_CYAN "    [%zu] has both forks (%zu, %zu)\n" ANSI_RESET,
-           p->id, p->fork_left, p->fork_right);
+    printf(ANSI_COLOR_CYAN"    [%zu] acquired fork %zu\n" ANSI_RESET, p->id, p->fork_right);
     pthread_mutex_unlock(&output_lock);
 
     atomic_store(&p->state, EATING);
@@ -103,7 +102,6 @@ void *philosopher_thread(void *arg) {
     Philosopher *p = (Philosopher *)arg;
     while (!atomic_load(&stop_simulation)) {
         think(p);
-        if (atomic_load(&stop_simulation)) break;
         acquire_forks_naive(p);   // sẽ block mãi khi deadlock
         eat(p);
         release_forks(p);
@@ -188,18 +186,6 @@ int main(void) {
         philosophers[i].rng_seed   = base_seed + (unsigned int)i;
         atomic_store(&philosophers[i].state, THINKING);
     }
-
-    printf(ANSI_COLOR_MAGENTA "============================================================\n" ANSI_RESET);
-    printf(ANSI_COLOR_MAGENTA "Dining Philosophers — NAIVE (no resource ordering)\n" ANSI_RESET);
-    printf(ANSI_COLOR_MAGENTA "Deadlock watchdog threshold: %dms\n" ANSI_RESET, DEADLOCK_TIMEOUT_MS);
-    printf(ANSI_COLOR_MAGENTA "============================================================\n" ANSI_RESET);
-    printf("Fork acquisition order (intentionally wrong):\n");
-    for (size_t i = 0; i < NUM_PHILOSOPHERS; i++)
-        printf("  P%zu: fork_left=%zu, fork_right=%zu\n",
-               philosophers[i].id,
-               philosophers[i].fork_left,
-               philosophers[i].fork_right);
-    printf("\n");
 
     pthread_t threads[NUM_PHILOSOPHERS];
     pthread_t watchdog;
